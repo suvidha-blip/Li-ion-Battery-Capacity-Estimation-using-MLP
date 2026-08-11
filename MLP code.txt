@@ -1,0 +1,68 @@
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+from sklearn.model_selection import train_test_split
+from sklearn.preprocessing import StandardScaler, PolynomialFeatures
+from sklearn.neural_network import MLPRegressor
+from sklearn.metrics import r2_score, mean_absolute_error, mean_squared_error
+
+# 1️⃣ Load data
+df = pd.read_csv('/kaggle/input/nasa-battery-data-cleaned/Battery_Data_Cleaned.csv')
+
+X = df[['Re', 'Rct', 'ambient_temperature', 'type', 'uid', 'battery_id', 'test_id']]
+y = df['Capacity']
+
+# 2️⃣ Polynomial features
+poly = PolynomialFeatures(degree=2, include_bias=False)
+X_poly = poly.fit_transform(X)
+
+# 3️⃣ Train-test split
+X_train, X_test, y_train, y_test = train_test_split(
+    X_poly, y, test_size=0.2, random_state=1   # <- small change
+)
+
+# 4️⃣ Scaling
+scaler = StandardScaler()
+X_train = scaler.fit_transform(X_train)
+X_test = scaler.transform(X_test)
+
+# 5️⃣ MLP (max safe tuning)
+mlp = MLPRegressor(
+    hidden_layer_sizes=(512, 256, 128),
+    activation='relu',
+    solver='adam',
+    learning_rate_init=0.0005,
+    max_iter=25000,
+    early_stopping=True,
+    validation_fraction=0.15,
+    n_iter_no_change=30,
+    random_state=1
+)
+
+# 6️⃣ Train
+mlp.fit(X_train, y_train)
+
+# 7️⃣ Predict
+y_pred = mlp.predict(X_test)
+
+# 8️⃣ Metrics
+r2 = r2_score(y_test, y_pred)
+mae = mean_absolute_error(y_test, y_pred)
+rmse = np.sqrt(mean_squared_error(y_test, y_pred))
+
+print("R² Score :", round(r2, 3))
+print("MAE      :", round(mae, 4))
+print("RMSE     :", round(rmse, 4))
+
+# 9️⃣ Plot
+plt.figure(figsize=(7,5))
+plt.scatter(y_test, y_pred)
+plt.plot([y_test.min(), y_test.max()],
+         [y_test.min(), y_test.max()],
+         'r--')
+plt.xlabel("Actual Capacity")
+plt.ylabel("Predicted Capacity")
+plt.title(f"MLP Regression (R² = {r2:.2f})")
+plt.grid(True)
+plt.show()
